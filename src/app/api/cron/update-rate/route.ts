@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { revalidatePath } from 'next/cache'
 import { prisma } from '@/lib/prisma'
 
 export async function GET(request: Request) {
@@ -16,6 +17,8 @@ export async function GET(request: Request) {
         update: { value: String(tryRate) },
         create: { key: 'TRY_EXCHANGE_RATE', value: String(tryRate) }
       })
+
+      revalidatePath('/api/exchange-rate')
       
       return NextResponse.json({ success: true, rate: tryRate })
     }

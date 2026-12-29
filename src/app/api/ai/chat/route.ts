@@ -1,6 +1,6 @@
 import { GoogleGenerativeAI } from "@google/generative-ai"
 import { NextRequest, NextResponse } from "next/server"
-import { PrismaClient } from "@prisma/client"
+import { prisma } from "@/lib/prisma"
 import { z } from "zod"
 
 const MessageSchema = z.object({
@@ -12,7 +12,28 @@ const RequestSchema = z.object({
   messages: z.array(MessageSchema).max(20)
 })
 
-const prisma = new PrismaClient()
+const PRODUCTS_CACHE_TTL_MS = 10 * 60 * 1000 // 10 minutes
+let cachedProductsJson: string | null = null
+let cachedProductsExpiresAt = 0
+
+async function getCachedProductsJson() {
+  const now = Date.now()
+  if (cachedProductsJson && now < cachedProductsExpiresAt) {
+    return cachedProductsJson
+  }
+  const products = await prisma.product.findMany({
+    select: {
+      name: true,
+      category: true,
+      price: true,
+      discountPrice: true,
+      attributes: true,
+    }
+  })
+  cachedProductsJson = JSON.stringify(products)
+  cachedProductsExpiresAt = now + PRODUCTS_CACHE_TTL_MS
+  return cachedProductsJson
+}
 
 export async function POST(request: NextRequest) {
   try {
@@ -38,18 +59,8 @@ export async function POST(request: NextRequest) {
 
     console.log("API key exists, initializing Gemini...")
 
-    // Fetch products
-    const products = await prisma.product.findMany({
-      select: {
-        name: true,
-        category: true,
-        price: true,
-        discountPrice: true,
-        attributes: true,
-      }
-    });
-
-    const productsJson = JSON.stringify(products);
+    // Fetch products (cached for 10 minutes to minimize DB wakeups)
+    const productsJson = await getCachedProductsJson();
 
     const systemPrompt = `You are a helpful AI shopping assistant for a beauty and personal care e-commerce store called Clove's. 
     Your role is to help customers find skincare, body care, and fragrance products, provide beauty routines, answer questions about ingredients, and make personalized recommendations based on skin type and scent preferences.

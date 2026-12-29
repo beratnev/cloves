@@ -1,8 +1,7 @@
 export const dynamic = 'force-dynamic'
 import { NextRequest, NextResponse } from 'next/server'
-import { PrismaClient } from '@prisma/client'
-
-const prisma = new PrismaClient()
+import { revalidatePath } from 'next/cache'
+import { prisma } from '@/lib/prisma'
 
 // GET single product
 export async function GET(
@@ -29,7 +28,14 @@ export async function GET(
       return NextResponse.json({ error: 'Product not found' }, { status: 404 })
     }
 
-    return NextResponse.json({ product: { ...product, comparePrice: product.discountPrice } })
+    return NextResponse.json(
+      { product: { ...product, comparePrice: product.discountPrice } },
+      {
+        headers: {
+          'Cache-Control': 'public, s-maxage=300, stale-while-revalidate=3600',
+        },
+      }
+    )
   } catch (error) {
     console.error('Error fetching product:', error)
     return NextResponse.json({ error: 'Failed to fetch product' }, { status: 500 })
@@ -119,6 +125,8 @@ export async function PUT(
       include: { images: { orderBy: { position: 'asc' } } }
     })
 
+    revalidatePath('/')
+
     return NextResponse.json({ success: true, product: { ...updatedProduct, comparePrice: updatedProduct?.discountPrice } })
   } catch (error) {
     console.error('Error updating product:', error)
@@ -156,6 +164,8 @@ export async function PATCH(
       where: { id },
       data: dataToUpdate
     })
+
+    revalidatePath('/')
 
     return NextResponse.json({ success: true, product })
   } catch (error) {
@@ -200,6 +210,8 @@ export async function DELETE(
     await prisma.product.delete({
       where: { id }
     })
+
+    revalidatePath('/')
 
     return NextResponse.json({ success: true })
   } catch (error) {

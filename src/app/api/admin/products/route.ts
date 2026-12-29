@@ -1,5 +1,6 @@
 export const dynamic = 'force-dynamic'
 import { NextRequest, NextResponse } from 'next/server'
+import { revalidatePath } from 'next/cache'
 import { prisma } from '@/lib/prisma'
 
 // GET all products
@@ -45,15 +46,22 @@ export async function GET(request: NextRequest) {
       comparePrice: p.discountPrice, // Map discountPrice to comparePrice for frontend
     }))
 
-    return NextResponse.json({
-      products: mappedProducts,
-      pagination: {
-        page,
-        limit,
-        total,
-        totalPages: Math.ceil(total / limit)
+    return NextResponse.json(
+      {
+        products: mappedProducts,
+        pagination: {
+          page,
+          limit,
+          total,
+          totalPages: Math.ceil(total / limit)
+        }
+      },
+      {
+        headers: {
+          'Cache-Control': 'public, s-maxage=300, stale-while-revalidate=3600',
+        },
       }
-    })
+    )
   } catch (error) {
     console.error('Error fetching products:', error)
     return NextResponse.json({ error: 'Failed to fetch products' }, { status: 500 })
@@ -134,6 +142,8 @@ export async function POST(request: NextRequest) {
       where: { id: product.id },
       include: { images: { orderBy: { position: 'asc' } } }
     })
+
+    revalidatePath('/')
 
     return NextResponse.json({ success: true, product: { ...createdProduct, comparePrice: createdProduct?.discountPrice } })
   } catch (error) {

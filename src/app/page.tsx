@@ -5,7 +5,7 @@ import HomePage from "./HomePage"
 // before sending any HTML to the browser. This eliminates loading spinners
 // on the first load and dramatically improves SEO and performance.
 
-export const dynamic = "force-dynamic"
+export const revalidate = 3600 // Revalidate at most once per hour (ISR) to minimize DB wakeups
 
 export default async function Page() {
   // Fetch initial data concurrently
